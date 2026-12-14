@@ -1,0 +1,38 @@
+<span style="display:inline-flex;align-items:center;gap:10px;user-select:none;" aria-label="EcoTrack">
+    <svg width="@MarkSize" height="@MarkSize" viewBox="0 0 64 64" fill="none" aria-hidden="true" style="flex-shrink:0;">
+        <rect width="64" height="64" rx="16" fill="@(Inverse ? "#10B981" : "#064E3B")" fill-opacity="@(Inverse ? "0.2" : "1")" />
+        @if (Inverse)
+        {
+            <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="#34D399" stroke-opacity="0.45" stroke-width="2" />
+        }
+        <path d="M46.5 23.5A17.5 17.5 0 0 0 18.2 21" stroke="#34D399" stroke-width="4" stroke-linecap="round"/>
+        <path d="M17.5 40.5A17.5 17.5 0 0 0 45.8 43" stroke="#10B981" stroke-width="4" stroke-linecap="round"/>
+        <path d="M44 17.5L47.5 24L40.5 24.5" stroke="#34D399" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M20 46.5L16.5 40L23.5 39.5" stroke="#10B981" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M25 36.5C25 28.5 31 24 39.5 24C39.5 32.5 35 38.5 27 38.5C26.2 38.5 25.5 38.4 25 38.2V36.5Z" fill="#ECFDF5"/>
+        <path d="M25.5 38.5L35 29" stroke="#064E3B" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    @if (!Compact)
+    {
+        <span style="display:flex;flex-direction:column;line-height:1.1;">
+            <span style="font-size:@(Size == "lg" ? "1.35rem" : "1.0625rem");font-weight:800;letter-spacing:-0.03em;color:@(Inverse ? "#FFFFFF" : "var(--text-primary)");">
+                Eco<span style="color:@(Inverse ? "#34D399" : "var(--accent-text)");">Track</span>
+            </span>
+            @if (ShowSubtitle)
+            {
+                <span style="font-size:0.68rem;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:@(Inverse ? "#8BB5A8" : "var(--text-muted)");">
+                    Gestão ESG
+                </span>
+            }
+        </span>
+    }
+</span>
+
+@code {
+    [Parameter] public bool Inverse { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool ShowSubtitle { get; set; } = true;
+    [Parameter] public string Size { get; set; } = "md";
+
+    private int MarkSize => Size == "lg" ? 40 : 34;
+}

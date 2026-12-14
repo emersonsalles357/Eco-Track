@@ -1,0 +1,53 @@
+@using EcoTrack.Web.Interfaces
+@using EcoTrack.Web.Models
+@inject IToastService ToastService
+@implements IDisposable
+
+@if (ToastService.Messages.Count > 0)
+{
+    <div class="toast-host" aria-live="polite" aria-atomic="false">
+        @foreach (var toast in ToastService.Messages)
+        {
+            <div class="toast @ToastClass(toast.Severity)" role="@(toast.Severity == ToastSeverity.Error ? "alert" : "status")">
+                <EcoIcon Name="@ToastIcon(toast.Severity)" Size="18" />
+                <div class="toast__content">
+                    <div class="toast__title">@toast.Title</div>
+                    <div class="toast__message">@toast.Message</div>
+                </div>
+                <button type="button" class="toast__close" aria-label="Fechar notificação" @onclick="() => ToastService.Dismiss(toast.Id)">
+                    <EcoIcon Name="x" Size="15" />
+                </button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        ToastService.Changed += HandleChanged;
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    private static string ToastClass(ToastSeverity s) => s switch
+    {
+        ToastSeverity.Warning => "toast--warn",
+        ToastSeverity.Error => "toast--error",
+        ToastSeverity.Info => "toast--info",
+        _ => string.Empty
+    };
+
+    private static string ToastIcon(ToastSeverity s) => s switch
+    {
+        ToastSeverity.Warning => "alert-triangle",
+        ToastSeverity.Error => "alert-octagon",
+        ToastSeverity.Info => "info",
+        _ => "check-circle"
+    };
+
+    public void Dispose()
+    {
+        ToastService.Changed -= HandleChanged;
+    }
+}

@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+@inject IThemeService ThemeService
+
+<div class="auth-layout">
+    @Body
+    <ToastHost />
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ThemeService.InitializeAsync();
+        }
+    }
+}

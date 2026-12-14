@@ -1,0 +1,32 @@
+<article class="kpi-card @ToneClass">
+    <div class="kpi-card__top">
+        <span class="kpi-card__label">@Label</span>
+        @if (!string.IsNullOrWhiteSpace(Icon))
+        {
+            <span class="kpi-card__icon">
+                <EcoIcon Name="@Icon" Size="18" />
+            </span>
+        }
+    </div>
+    <div class="kpi-card__value">@Value</div>
+    @if (!string.IsNullOrWhiteSpace(Meta))
+    {
+        <div class="kpi-card__meta">@Meta</div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter] public string? Meta { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string Tone { get; set; } = "default"; // default | warn | crit | info
+
+    private string ToneClass => Tone switch
+    {
+        "warn" => "kpi-card--warn",
+        "crit" => "kpi-card--crit",
+        "info" => "kpi-card--info",
+        _ => string.Empty
+    };
+}

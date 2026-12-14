@@ -1,0 +1,31 @@
+<span class="badge @VariantClass">
+    @if (!string.IsNullOrWhiteSpace(IconName))
+    {
+        <EcoIcon Name="@IconName" Size="12" />
+    }
+    <span>@Label</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string Variant { get; set; } = "neutral"; // ok | warn | crit | info | neutral
+    [Parameter] public string? Icon { get; set; }
+
+    private string VariantClass => Variant switch
+    {
+        "ok" => "badge--ok",
+        "warn" => "badge--warn",
+        "crit" => "badge--crit",
+        "info" => "badge--info",
+        _ => "badge--neutral"
+    };
+
+    private string? IconName => !string.IsNullOrWhiteSpace(Icon) ? Icon : Variant switch
+    {
+        "ok" => "check-circle",
+        "warn" => "alert-triangle",
+        "crit" => "alert-octagon",
+        "info" => "info",
+        _ => null
+    };
+}

@@ -1,0 +1,16 @@
+**/.git
+**/.gitignore
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/out
+**/TestResults
+.env
+.env.*
+docs/
+postman/
+tests/
+README.md
+docker-compose*.yml
+Dockerfile*

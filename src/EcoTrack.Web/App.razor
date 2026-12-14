@@ -1,0 +1,50 @@
+﻿<CascadingAuthenticationState>
+    <Router AppAssembly="@typeof(App).Assembly">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+                <NotAuthorized>
+                    @if (context.User.Identity?.IsAuthenticated != true)
+                    {
+                        <RedirectToLogin />
+                    }
+                    else
+                    {
+                        <div class="app-content" style="max-width:640px;margin:4rem auto;">
+                            <ErrorBanner Title="Acesso negado"
+                                         Message="O seu perfil autenticado não possui autorização para acessar esta página." />
+                            <a href="/dashboard" class="btn btn--primary" style="align-self:flex-start;">
+                                Voltar à visão geral
+                            </a>
+                        </div>
+                    }
+                </NotAuthorized>
+                <Authorizing>
+                    <div class="eco-boot" role="status" aria-live="polite">
+                        <div class="eco-boot__card">
+                            <div class="eco-boot__title">EcoTrack</div>
+                            <div class="eco-boot__subtitle">Verificando sessão...</div>
+                        </div>
+                    </div>
+                </Authorizing>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+        <NotFound>
+            <PageTitle>Página não encontrada — EcoTrack</PageTitle>
+            <LayoutView Layout="@typeof(AuthLayout)">
+                <div class="eco-boot">
+                    <div class="card" style="max-width:440px;width:100%;">
+                        <div class="card__body" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;">
+                            <EcoLogo />
+                            <h1 style="margin:8px 0 0 0;font-size:var(--text-xl);">Página não encontrada</h1>
+                            <p style="margin:0;font-size:var(--text-sm);color:var(--text-secondary);">
+                                O endereço informado não corresponde a nenhuma tela do EcoTrack.
+                            </p>
+                            <a href="/dashboard" class="btn btn--primary">Ir para a Visão Geral</a>
+                        </div>
+                    </div>
+                </div>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</CascadingAuthenticationState>

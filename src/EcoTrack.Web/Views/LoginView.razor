@@ -1,0 +1,199 @@
+@page "/login"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@inject LoginViewModel Vm
+@inject IThemeService ThemeService
+@implements IDisposable
+
+<PageTitle>Entrar — EcoTrack</PageTitle>
+
+<div class="login-shell">
+    <section class="login-editorial" aria-label="Apresentação da plataforma EcoTrack">
+        <div class="login-editorial__top">
+            <EcoLogo Inverse="true" Size="lg" />
+        </div>
+
+        <div class="login-editorial__body">
+            <span class="login-editorial__eyebrow">
+                <EcoIcon Name="leaf" Size="13" />
+                <span>Plataforma Ambiental ESG</span>
+            </span>
+
+            <h1 class="login-editorial__heading">
+                Gestão inteligente de resíduos e economia circular.
+            </h1>
+
+            <p class="login-editorial__lead">
+                Monitore a ocupação dos pontos de coleta, rastreie depósitos e retiradas em tempo real e atue preventivamente sobre alertas ambientais críticos.
+            </p>
+
+            <div class="login-editorial__art" aria-hidden="true">
+                <svg viewBox="0 0 420 156" fill="none" style="width:100%;height:auto;">
+                    <rect x="1" y="1" width="418" height="154" rx="14" fill="rgba(255,255,255,0.04)" stroke="rgba(167,243,208,0.18)" />
+                    <circle cx="82" cy="78" r="46" stroke="rgba(52,211,153,0.28)" stroke-width="2" stroke-dasharray="6 6" />
+                    <path d="M114 55A40 40 0 0 0 50 55" stroke="#34D399" stroke-width="4" stroke-linecap="round" />
+                    <path d="M50 101A40 40 0 0 0 114 101" stroke="#10B981" stroke-width="4" stroke-linecap="round" />
+                    <path d="M68 89C68 72 80 62 98 62C98 80 88 92 72 92C70.2 92 69 91.7 68 91.3V89Z" fill="#ECFDF5" fill-opacity="0.92" />
+                    <path d="M69 91L90 71" stroke="#064E3B" stroke-width="2.5" stroke-linecap="round" />
+
+                    <text x="156" y="48" fill="#A7F3D0" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.06em">CICLO OPERACIONAL ESG</text>
+                    <rect x="156" y="64" width="226" height="8" rx="4" fill="rgba(255,255,255,0.10)" />
+                    <rect x="156" y="64" width="176" height="8" rx="4" fill="#10B981" />
+
+                    <rect x="156" y="88" width="226" height="8" rx="4" fill="rgba(255,255,255,0.10)" />
+                    <rect x="156" y="88" width="132" height="8" rx="4" fill="#34D399" />
+
+                    <rect x="156" y="112" width="226" height="8" rx="4" fill="rgba(255,255,255,0.10)" />
+                    <rect x="156" y="112" width="198" height="8" rx="4" fill="#6EE7B7" />
+                </svg>
+            </div>
+        </div>
+
+        <div class="login-editorial__pillars">
+            <div>
+                <div class="pillar-item__title">Controle de Capacidade</div>
+                <div class="pillar-item__desc">Acompanhamento exato de estoque e limites por ecoponto.</div>
+            </div>
+            <div>
+                <div class="pillar-item__title">Rastreabilidade ESG</div>
+                <div class="pillar-item__desc">Registro auditável de depósitos, coletas e reciclagem efetiva.</div>
+            </div>
+            <div>
+                <div class="pillar-item__title">Alertas Preventivos</div>
+                <div class="pillar-item__desc">Sinalização automática de saturação e resíduos perigosos.</div>
+            </div>
+        </div>
+    </section>
+
+    <main class="login-pane">
+        <div class="login-pane__bar">
+            <div class="login-pane__mobile-brand">
+                <EcoLogo Size="md" />
+            </div>
+            <div style="margin-left:auto;">
+                <button type="button"
+                        class="btn btn--secondary btn--sm"
+                        aria-label="@(ThemeService.IsDark ? "Ativar tema claro" : "Ativar tema escuro")"
+                        @onclick="ToggleThemeAsync">
+                    <EcoIcon Name="@(ThemeService.IsDark ? "sun" : "moon")" Size="15" />
+                    <span>@(ThemeService.IsDark ? "Tema claro" : "Tema escuro")</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="login-card-wrap">
+            <div class="login-card">
+                <div class="login-card__header">
+                    <h2 class="login-card__title">Acessar plataforma</h2>
+                    <p class="login-card__subtitle">
+                        Autentique-se com suas credenciais corporativas do EcoTrack.
+                    </p>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Vm.SessionNotice))
+                {
+                    <div style="margin-bottom:var(--space-4);">
+                        <ErrorBanner Variant="warn" Title="Sessão encerrada" Message="@Vm.SessionNotice" />
+                    </div>
+                }
+
+                @if (Vm.HasError)
+                {
+                    <div style="margin-bottom:var(--space-4);">
+                        <ErrorBanner Variant="@(Vm.IsRateLimited ? "warn" : "error")"
+                                     Title="@Vm.ErrorTitle"
+                                     Message="@Vm.ErrorMessage"
+                                     Details="@Vm.ValidationErrors" />
+                    </div>
+                }
+
+                <EditForm Model="Vm.Form" OnValidSubmit="Vm.SubmitAsync" class="login-form" novalidate>
+                    <DataAnnotationsValidator />
+
+                    <div class="field">
+                        <label for="login-email" class="field__label">
+                            <span>E-mail <span class="field__required" aria-hidden="true">*</span></span>
+                        </label>
+                        <InputText id="login-email"
+                                   type="email"
+                                   class="input"
+                                   autocomplete="username"
+                                   placeholder="nome@organizacao.com"
+                                   disabled="@Vm.IsSubmitting"
+                                   @bind-Value="Vm.Form.Email" />
+                        <ValidationMessage For="() => Vm.Form.Email" class="field__error" />
+                    </div>
+
+                    <div class="field">
+                        <label for="login-password" class="field__label">
+                            <span>Senha <span class="field__required" aria-hidden="true">*</span></span>
+                        </label>
+                        <div class="input-group">
+                            <InputText id="login-password"
+                                       type="@(Vm.ShowPassword ? "text" : "password")"
+                                       class="input"
+                                       autocomplete="current-password"
+                                       placeholder="Digite sua senha"
+                                       disabled="@Vm.IsSubmitting"
+                                       @bind-Value="Vm.Form.Senha" />
+                            <button type="button"
+                                    class="input-group__action"
+                                    aria-label="@(Vm.ShowPassword ? "Ocultar senha" : "Exibir senha")"
+                                    aria-pressed="@Vm.ShowPassword"
+                                    disabled="@Vm.IsSubmitting"
+                                    @onclick="Vm.TogglePasswordVisibility">
+                                <EcoIcon Name="@(Vm.ShowPassword ? "eye-off" : "eye")" Size="18" />
+                            </button>
+                        </div>
+                        <ValidationMessage For="() => Vm.Form.Senha" class="field__error" />
+                    </div>
+
+                    <button type="submit"
+                            class="btn btn--primary btn--lg btn--full"
+                            style="margin-top:var(--space-2);"
+                            disabled="@(Vm.IsSubmitting || Vm.IsRateLimited)">
+                        @if (Vm.IsSubmitting)
+                        {
+                            <span class="spinner" aria-hidden="true"></span>
+                            <span>Autenticando...</span>
+                        }
+                        else if (Vm.IsRateLimited)
+                        {
+                            <span>Aguarde @Vm.RetryAfterRemainingSeconds s</span>
+                        }
+                        else
+                        {
+                            <EcoIcon Name="lock" Size="16" />
+                            <span>Entrar no EcoTrack</span>
+                        }
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+
+        <footer class="login-pane__footer">
+            <EcoIcon Name="shield" Size="14" />
+            <span>Sessão protegida por JWT em memória · Controle de acesso RBAC</span>
+        </footer>
+    </main>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Vm.StateChanged += HandleChanged;
+        ThemeService.ThemeChanged += HandleChanged;
+        Vm.Initialize();
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    private Task ToggleThemeAsync() => ThemeService.ToggleAsync();
+
+    public void Dispose()
+    {
+        Vm.StateChanged -= HandleChanged;
+        ThemeService.ThemeChanged -= HandleChanged;
+        Vm.Dispose();
+    }
+}

@@ -1,0 +1,52 @@
+@if (IsOpen)
+{
+    <div class="modal-backdrop" role="presentation" @onclick="HandleBackdropClick">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" @onclick:stopPropagation="true">
+            <div class="modal__header">
+                <h2 id="confirm-modal-title" class="modal__title">@Title</h2>
+                <button type="button" class="btn btn--ghost btn--icon" disabled="@IsBusy" aria-label="Fechar janela" @onclick="OnCancel">
+                    <EcoIcon Name="x" Size="18" />
+                </button>
+            </div>
+            <div class="modal__body">
+                @ChildContent
+            </div>
+            <div class="modal__footer">
+                <button type="button" class="btn btn--secondary" disabled="@IsBusy" @onclick="OnCancel">
+                    @CancelLabel
+                </button>
+                <button type="button" class="btn @(IsDanger ? "btn--danger" : "btn--primary")" disabled="@IsBusy" @onclick="OnConfirm">
+                    @if (IsBusy)
+                    {
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span>Processando...</span>
+                    }
+                    else
+                    {
+                        <span>@ConfirmLabel</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string Title { get; set; } = "Confirmar ação";
+    [Parameter] public string ConfirmLabel { get; set; } = "Confirmar";
+    [Parameter] public string CancelLabel { get; set; } = "Cancelar";
+    [Parameter] public bool IsDanger { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private async Task HandleBackdropClick()
+    {
+        if (!IsBusy)
+        {
+            await OnCancel.InvokeAsync();
+        }
+    }
+}

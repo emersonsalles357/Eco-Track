@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="EcoTrack — Plataforma ESG de gestão de resíduos, pontos de coleta, coletas e indicadores ambientais." />
+    <title>EcoTrack — Gestão Ambiental e Resíduos ESG</title>
+    <base href="/" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('ecotrack-theme');
+                var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var theme = (saved === 'dark' || saved === 'light') ? saved : (prefersDark ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme', theme);
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/app.css" />
+</head>
+
+<body>
+    <div id="app">
+        <div class="eco-boot" role="status" aria-live="polite" aria-label="Carregando EcoTrack">
+            <div class="eco-boot__card">
+                <svg class="eco-boot__logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <rect width="64" height="64" rx="16" fill="#064E3B"/>
+                    <path d="M46.5 23.5A17.5 17.5 0 0 0 18.2 21" stroke="#34D399" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M17.5 40.5A17.5 17.5 0 0 0 45.8 43" stroke="#10B981" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M25 36.5C25 28.5 31 24 39.5 24C39.5 32.5 35 38.5 27 38.5C26.2 38.5 25.5 38.4 25 38.2V36.5Z" fill="#ECFDF5"/>
+                    <path d="M25.5 38.5L35 29" stroke="#064E3B" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+                <div class="eco-boot__title">EcoTrack</div>
+                <div class="eco-boot__subtitle">Inicializando plataforma ambiental ESG...</div>
+                <div class="eco-boot__bar"><span class="eco-boot__bar-fill"></span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" role="alert">
+        <span>Ocorreu um erro inesperado na interface.</span>
+        <a href="" class="reload">Recarregar página</a>
+        <button type="button" class="dismiss" aria-label="Fechar aviso" onclick="this.parentElement.style.display='none'">✕</button>
+    </div>
+
+    <script src="lib/chartjs/chart.umd.min.js"></script>
+    <script src="js/ecotrack.js"></script>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+
+</html>

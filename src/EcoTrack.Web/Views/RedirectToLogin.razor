@@ -1,0 +1,19 @@
+@inject NavigationManager NavigationManager
+
+<div class="eco-boot" role="status" aria-live="polite">
+    <div class="eco-boot__card">
+        <div class="eco-boot__title">EcoTrack</div>
+        <div class="eco-boot__subtitle">Redirecionando para autenticação...</div>
+    </div>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        var relative = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        if (!relative.StartsWith("login", StringComparison.OrdinalIgnoreCase))
+        {
+            NavigationManager.NavigateTo("/login", replace: true);
+        }
+    }
+}

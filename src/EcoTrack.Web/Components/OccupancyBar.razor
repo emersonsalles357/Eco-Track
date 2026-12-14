@@ -1,0 +1,35 @@
+@using EcoTrack.Web.Services
+
+<div class="occupancy">
+    <div class="occupancy__top">
+        <span class="occupancy__pct">@FormattingHelper.Percent(Percentual)</span>
+        @if (ShowWeights)
+        {
+            <span class="occupancy__kg">@FormattingHelper.Kg(ArmazenadoKg) / @FormattingHelper.Kg(CapacidadeMaximaKg)</span>
+        }
+    </div>
+    <div class="occupancy__track"
+         role="progressbar"
+         aria-label="@AriaLabel"
+         aria-valuemin="0"
+         aria-valuemax="100"
+         aria-valuenow="@Math.Round(ClampedPercent, 1)">
+        <div class="occupancy__fill @FillClass" style="width:@($"{ClampedPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%")"></div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public decimal Percentual { get; set; }
+    [Parameter] public decimal ArmazenadoKg { get; set; }
+    [Parameter] public decimal CapacidadeMaximaKg { get; set; }
+    [Parameter] public bool ShowWeights { get; set; } = true;
+    [Parameter] public string AriaLabel { get; set; } = "Percentual de ocupação";
+
+    private decimal ClampedPercent => Math.Clamp(Percentual, 0m, 100m);
+
+    private string FillClass => Percentual >= 100m
+        ? "occupancy__fill--crit"
+        : Percentual >= 80m
+            ? "occupancy__fill--warn"
+            : "occupancy__fill--ok";
+}

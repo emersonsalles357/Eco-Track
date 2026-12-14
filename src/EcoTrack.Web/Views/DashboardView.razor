@@ -1,0 +1,305 @@
+@page "/"
+@page "/dashboard"
+@attribute [Authorize]
+@inject DashboardViewModel Vm
+@implements IDisposable
+
+<PageTitle>Visão geral — EcoTrack</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Visão geral ESG</h1>
+        <p class="page-header__subtitle">
+            Indicadores reais consolidados no SQL Server, separando estoque atual de movimentação por período.
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a href="/residuos" class="btn btn--secondary btn--sm">
+            <EcoIcon Name="recycle" Size="15" />
+            <span>Depósitos</span>
+        </a>
+        <a href="/coletas" class="btn btn--primary btn--sm">
+            <EcoIcon Name="truck" Size="15" />
+            <span>Coletas</span>
+        </a>
+        <button type="button" class="btn btn--ghost btn--sm" disabled="@Vm.IsLoading" @onclick="Vm.LoadAllAsync">
+            <EcoIcon Name="refresh" Size="15" />
+            <span>Atualizar</span>
+        </button>
+    </div>
+</div>
+
+<section class="filter-bar" aria-label="Filtros do dashboard">
+    <div class="field">
+        <label for="dash-ponto" class="field__label">Ponto de coleta</label>
+        <select id="dash-ponto" class="select" @bind="Vm.SelectedPontoColetaId">
+            <option value="">Todos os pontos de coleta</option>
+            @foreach (var ponto in Vm.PontosColeta)
+            {
+                <option value="@ponto.Id">@ponto.Nome</option>
+            }
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="dash-inicio" class="field__label">Início do período</label>
+        <input id="dash-inicio" type="date" class="input" @bind="Vm.DataInicioLocal" />
+    </div>
+
+    <div class="field">
+        <label for="dash-fim" class="field__label">Fim do período</label>
+        <input id="dash-fim" type="date" class="input" @bind="Vm.DataFimLocal" />
+    </div>
+
+    <div class="filter-bar__actions">
+        <button type="button" class="btn btn--primary" disabled="@Vm.IsLoading" @onclick="Vm.ApplyFiltersAsync">
+            <EcoIcon Name="filter" Size="15" />
+            <span>Aplicar filtros</span>
+        </button>
+        <button type="button" class="btn btn--secondary" disabled="@Vm.IsLoading" @onclick="Vm.ClearFiltersAsync">
+            Limpar
+        </button>
+    </div>
+</section>
+
+@if (Vm.HasError)
+{
+    <ErrorBanner Title="@Vm.ErrorTitle"
+                 Message="@Vm.ErrorMessage"
+                 Details="@Vm.ValidationErrors"
+                 OnRetry="Vm.LoadAllAsync" />
+}
+else if (Vm.IsLoading && Vm.Indicadores is null)
+{
+    <SkeletonLoader Variant="kpis" Count="4" />
+    <SkeletonLoader Variant="charts" Count="4" />
+}
+else if (Vm.Indicadores is not null)
+{
+    var estoque = Vm.Indicadores.EstoqueAtual;
+    var mov = Vm.Indicadores.MovimentacaoPeriodo;
+
+    <!-- BLOCO 1: ESTOQUE ATUAL (FOTO OPERACIONAL EM TEMPO REAL) -->
+    <section class="section-band" aria-labelledby="sec-estoque">
+        <div class="section-band__header">
+            <div class="section-band__title-wrap">
+                <h2 id="sec-estoque" class="section-band__title">Estoque atual e capacidade</h2>
+                <span class="section-band__tag section-band__tag--live">Estado atual</span>
+            </div>
+            <span style="font-size:var(--text-xs);color:var(--text-muted);">
+                Atualizado em @FormattingHelper.DateTimeLocal(Vm.Indicadores.GeradoEmUtc)
+            </span>
+        </div>
+
+        <div class="kpi-grid">
+            <KpiCard Label="Pontos de coleta"
+                     Value="@FormattingHelper.Integer(estoque.TotalPontosColeta)"
+                     Meta="@($"{FormattingHelper.Integer(estoque.TotalPontosAtivos)} ativo(s) em operação")"
+                     Icon="map-pin" />
+
+            <KpiCard Label="Capacidade total ativa"
+                     Value="@FormattingHelper.Kg(estoque.CapacidadeTotalPontosAtivosKg)"
+                     Meta="@($"{FormattingHelper.Kg(Vm.CapacidadeDisponivelGlobalKg)} disponíveis")"
+                     Icon="scale"
+                     Tone="info" />
+
+            <KpiCard Label="Armazenado atualmente"
+                     Value="@FormattingHelper.Kg(estoque.QuantidadeAtualmenteArmazenadaKg)"
+                     Meta="@($"Ocupação global de {FormattingHelper.Percent(estoque.PercentualOcupacaoGlobal)}")"
+                     Icon="gauge"
+                     Tone="@(estoque.PercentualOcupacaoGlobal >= 100m ? "crit" : estoque.PercentualOcupacaoGlobal >= 80m ? "warn" : "default")" />
+
+            <KpiCard Label="Alertas ambientais ativos"
+                     Value="@FormattingHelper.Integer(estoque.TotalAlertasAtivos)"
+                     Meta="@($"{FormattingHelper.Integer(estoque.TotalAlertasCriticos)} alerta(s) crítico(s)")"
+                     Icon="bell"
+                     Tone="@(estoque.TotalAlertasCriticos > 0 ? "crit" : estoque.TotalAlertasAtivos > 0 ? "warn" : "default")" />
+        </div>
+
+        <div class="charts-grid">
+            <ChartCard CanvasId="chart-residuos-tipo"
+                       Title="Distribuição do estoque por tipo de resíduo"
+                       Subtitle="Saldo líquido atualmente armazenado por categoria"
+                       UnitLabel="kg"
+                       TooltipUnit="kg"
+                       Revision="@Vm.ChartRevision"
+                       Config="@Vm.BuildResiduosPorTipoChartConfig()"
+                       AccessibleSummary="@BuildResiduosSummary(estoque)"
+                       EmptyMessage="Nenhum saldo armazenado por tipo de resíduo para o filtro selecionado." />
+
+            <ChartCard CanvasId="chart-capacidade-global"
+                       Title="Capacidade utilizada vs. disponível"
+                       Subtitle="@($"Ocupação global atual: {FormattingHelper.Percent(estoque.PercentualOcupacaoGlobal)}")"
+                       UnitLabel="kg"
+                       TooltipUnit="kg"
+                       Revision="@Vm.ChartRevision"
+                       Config="@Vm.BuildCapacidadeChartConfig()"
+                       AccessibleSummary="@($"Capacidade total {FormattingHelper.Kg(estoque.CapacidadeTotalPontosAtivosKg)}, armazenado {FormattingHelper.Kg(estoque.QuantidadeAtualmenteArmazenadaKg)} e disponível {FormattingHelper.Kg(Vm.CapacidadeDisponivelGlobalKg)}.")" />
+
+            <ChartCard CanvasId="chart-ocupacao-pontos"
+                       Title="Ocupação dos pontos de coleta"
+                       Subtitle="Percentual atual de preenchimento por unidade (limiares: 80% atenção, 100% lotado)"
+                       UnitLabel="%"
+                       TooltipUnit="%"
+                       Revision="@Vm.ChartRevision"
+                       Config="@Vm.BuildOcupacaoPontosChartConfig()"
+                       AccessibleSummary="@BuildPontosSummary()" />
+
+            <ChartCard CanvasId="chart-severidade-alertas"
+                       Title="Severidade dos alertas ativos"
+                       Subtitle="Distribuição atual de ocorrências abertas e em análise"
+                       UnitLabel="alertas"
+                       TooltipUnit="alerta(s)"
+                       Revision="@Vm.ChartRevision"
+                       Config="@Vm.BuildSeveridadeAlertasChartConfig()"
+                       AccessibleSummary="@($"Alertas ativos: {Vm.CountCritica} críticos, {Vm.CountAlta} altos, {Vm.CountMedia} médios e {Vm.CountBaixa} baixos.")"
+                       EmptyMessage="Nenhum alerta ambiental ativo para o filtro atual." />
+        </div>
+    </section>
+
+    <!-- BLOCO 2: MOVIMENTAÇÃO NO PERÍODO -->
+    <section class="section-band" aria-labelledby="sec-movimentacao">
+        <div class="section-band__header">
+            <div class="section-band__title-wrap">
+                <h2 id="sec-movimentacao" class="section-band__title">Movimentação no período</h2>
+                <span class="section-band__tag">
+                    @(Vm.HasPeriodFilter ? "Período filtrado" : "Histórico acumulado")
+                </span>
+            </div>
+            @if (mov.DataInicioUtc.HasValue || mov.DataFimUtc.HasValue)
+            {
+                <span style="font-size:var(--text-xs);color:var(--text-muted);">
+                    @(mov.DataInicioUtc.HasValue ? FormattingHelper.DateLocal(mov.DataInicioUtc.Value) : "Início")
+                    –
+                    @(mov.DataFimUtc.HasValue ? FormattingHelper.DateLocal(mov.DataFimUtc.Value) : "Hoje")
+                </span>
+            }
+        </div>
+
+        <div class="kpi-grid">
+            <KpiCard Label="Total depositado"
+                     Value="@FormattingHelper.Kg(mov.QuantidadeDepositadaKg)"
+                     Meta="Entradas registradas no período"
+                     Icon="arrow-down-circle" />
+
+            <KpiCard Label="Total coletado"
+                     Value="@FormattingHelper.Kg(mov.QuantidadeColetadaKg)"
+                     Meta="Retiradas realizadas no período"
+                     Icon="arrow-up-circle"
+                     Tone="info" />
+
+            <KpiCard Label="Destinado à reciclagem"
+                     Value="@FormattingHelper.Kg(mov.QuantidadeEfetivamenteRecicladaKg)"
+                     Meta="Materiais recicláveis efetivamente coletados"
+                     Icon="recycle" />
+
+            <KpiCard Label="Taxa de reciclagem"
+                     Value="@FormattingHelper.Percent(mov.PercentualReciclagemSobreColetado)"
+                     Meta="Sobre o volume total coletado"
+                     Icon="leaf" />
+        </div>
+
+        <div class="charts-grid">
+            <ChartCard CanvasId="chart-movimentacao-comparativo"
+                       Title="Comparativo: depósitos, coletas e reciclagem"
+                       Subtitle="Volumes consolidados do período selecionado"
+                       UnitLabel="kg"
+                       TooltipUnit="kg"
+                       Revision="@Vm.ChartRevision"
+                       Config="@Vm.BuildMovimentacaoChartConfig()"
+                       AccessibleSummary="@($"Depositado {FormattingHelper.Kg(mov.QuantidadeDepositadaKg)}, coletado {FormattingHelper.Kg(mov.QuantidadeColetadaKg)}, destinado à reciclagem {FormattingHelper.Kg(mov.QuantidadeEfetivamenteRecicladaKg)} ({FormattingHelper.Percent(mov.PercentualReciclagemSobreColetado)}).")"
+                       EmptyMessage="Sem movimentação de depósitos ou coletas no período selecionado." />
+
+            <section class="card" aria-label="Detalhamento do estoque por tipo de resíduo">
+                <div class="card__header">
+                    <div>
+                        <h3 class="card__title">Detalhamento por tipo de resíduo</h3>
+                        <p class="card__subtitle">Classificação ambiental e saldo líquido atual</p>
+                    </div>
+                    <span class="chart-unit-badge">@estoque.QuantidadeArmazenadaPorTipoResiduo.Count tipo(s)</span>
+                </div>
+                <div class="card__body" style="padding:0;">
+                    @if (estoque.QuantidadeArmazenadaPorTipoResiduo.Count == 0)
+                    {
+                        <div style="padding:var(--space-6);text-align:center;color:var(--text-muted);font-size:var(--text-sm);">
+                            Nenhum tipo de resíduo com saldo no filtro atual.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Resíduo</th>
+                                        <th>Classificação</th>
+                                        <th style="text-align:right;">Armazenado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in estoque.QuantidadeArmazenadaPorTipoResiduo.OrderByDescending(x => x.QuantidadeArmazenadaKg))
+                                    {
+                                        <tr>
+                                            <td>
+                                                <div class="cell-primary">@item.TipoResiduoNome</div>
+                                                <div class="cell-secondary">@item.Categoria</div>
+                                            </td>
+                                            <td>
+                                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                                    @if (item.Reciclavel)
+                                                    {
+                                                        <StatusBadge Label="Reciclável" Variant="ok" Icon="recycle" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <StatusBadge Label="Não reciclável" Variant="neutral" />
+                                                    }
+                                                    @if (item.Perigoso)
+                                                    {
+                                                        <StatusBadge Label="Perigoso" Variant="crit" Icon="alert-triangle" />
+                                                    }
+                                                </div>
+                                            </td>
+                                            <td style="text-align:right;font-weight:700;" class="tabular">
+                                                @FormattingHelper.Kg(item.QuantidadeArmazenadaKg)
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+    </section>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Vm.StateChanged += HandleChanged;
+        await Vm.InitializeAsync();
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    private static string BuildResiduosSummary(EstoqueAtualModel estoque)
+    {
+        if (estoque.QuantidadeArmazenadaPorTipoResiduo.Count == 0) return "Sem saldo armazenado.";
+        return "Estoque atual: " + string.Join("; ",
+            estoque.QuantidadeArmazenadaPorTipoResiduo.Select(x => $"{x.TipoResiduoNome} {FormattingHelper.Kg(x.QuantidadeArmazenadaKg)}"));
+    }
+
+    private string BuildPontosSummary()
+    {
+        if (Vm.PontosColeta.Count == 0) return "Nenhum ponto de coleta.";
+        return "Ocupação dos pontos: " + string.Join("; ",
+            Vm.PontosColeta.Select(p => $"{p.Nome} {FormattingHelper.Percent(p.PercentualOcupacao)}"));
+    }
+
+    public void Dispose()
+    {
+        Vm.StateChanged -= HandleChanged;
+    }
+}

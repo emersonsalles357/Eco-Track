@@ -1,0 +1,363 @@
+@page "/residuos"
+@attribute [Authorize]
+@inject ResiduosViewModel Vm
+@implements IDisposable
+
+<PageTitle>Gestão de resíduos — EcoTrack</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Gestão de resíduos</h1>
+        <p class="page-header__subtitle">
+            Histórico de depósitos realizados nos ecopontos e registro de novas entradas com disparo automático de alertas.
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <button type="button" class="btn btn--secondary btn--sm" disabled="@Vm.IsLoading" @onclick="() => Vm.LoadAsync()">
+            <EcoIcon Name="refresh" Size="15" />
+            <span>Atualizar</span>
+        </button>
+        <button type="button" class="btn btn--primary" @onclick="Vm.OpenNewDepositModal">
+            <EcoIcon Name="plus" Size="16" />
+            <span>Novo depósito</span>
+        </button>
+    </div>
+</div>
+
+@if (Vm.UltimoDepositoRegistrado is not null)
+{
+    var reg = Vm.UltimoDepositoRegistrado;
+    <div class="banner @(reg.AlertasGeradosOuAtualizados.Count > 0 ? "banner--warn" : "banner--ok")" role="status">
+        <EcoIcon Name="@(reg.AlertasGeradosOuAtualizados.Count > 0 ? "alert-triangle" : "check-circle")" Size="20" />
+        <div class="banner__body">
+            <div class="banner__title">
+                Depósito #@reg.Id registrado — @FormattingHelper.Kg(reg.Deposito.QuantidadeKg) de @reg.Deposito.TipoResiduoNome em @reg.Deposito.PontoColetaNome
+            </div>
+            <p class="banner__text">
+                Ocupação atual do ponto: <strong>@FormattingHelper.Percent(reg.PontoColetaAtualizado.PercentualOcupacao)</strong>
+                (@FormattingHelper.Kg(reg.PontoColetaAtualizado.QuantidadeArmazenadaKg) / @FormattingHelper.Kg(reg.PontoColetaAtualizado.CapacidadeMaximaKg) — @reg.PontoColetaAtualizado.SituacaoOperacional).
+            </p>
+            @if (reg.AlertasGeradosOuAtualizados.Count > 0)
+            {
+                <div style="margin-top:8px;font-weight:600;font-size:var(--text-xs);">
+                    Alertas ambientais gerados ou atualizados automaticamente (@reg.AlertasGeradosOuAtualizados.Count):
+                </div>
+                <ul class="banner__list">
+                    @foreach (var alerta in reg.AlertasGeradosOuAtualizados)
+                    {
+                        <li>
+                            <strong>[@FormattingHelper.FriendlySeverity(alerta.NivelSeveridade) · @FormattingHelper.FriendlyAlertType(alerta.TipoAlerta)]</strong>
+                            @alerta.Mensagem
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+        <button type="button" class="btn btn--ghost btn--sm" aria-label="Fechar resumo do depósito" @onclick="Vm.DismissLastResultBanner">
+            <EcoIcon Name="x" Size="15" />
+        </button>
+    </div>
+}
+
+<section class="filter-bar" aria-label="Filtros de depósitos de resíduos">
+    <div class="field">
+        <label for="res-ponto" class="field__label">Ponto de coleta</label>
+        <select id="res-ponto" class="select" @bind="Vm.FiltroPontoColetaId">
+            <option value="">Todos os pontos</option>
+            @foreach (var p in Vm.PontosColeta)
+            {
+                <option value="@p.Id">@p.Nome</option>
+            }
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="res-tipo" class="field__label">Tipo de resíduo</label>
+        <select id="res-tipo" class="select" @bind="Vm.FiltroTipoResiduoId">
+            <option value="">Todos os tipos</option>
+            @foreach (var t in Vm.TiposResiduo)
+            {
+                <option value="@t.Id">@t.Nome (@t.Categoria)</option>
+            }
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="res-class" class="field__label">Classificação</label>
+        <select id="res-class" class="select" @bind="Vm.FiltroClassificacao">
+            <option value="">Todas</option>
+            <option value="reciclavel">Somente recicláveis</option>
+            <option value="nao-reciclavel">Não recicláveis</option>
+            <option value="perigoso">Somente perigosos</option>
+            <option value="nao-perigoso">Não perigosos</option>
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="res-inicio" class="field__label">Data inicial</label>
+        <input id="res-inicio" type="date" class="input" @bind="Vm.FiltroDataInicioLocal" />
+    </div>
+
+    <div class="field">
+        <label for="res-fim" class="field__label">Data final</label>
+        <input id="res-fim" type="date" class="input" @bind="Vm.FiltroDataFimLocal" />
+    </div>
+
+    <div class="filter-bar__actions">
+        <button type="button" class="btn btn--primary" disabled="@Vm.IsLoading" @onclick="Vm.ApplyFiltersAsync">
+            <EcoIcon Name="filter" Size="15" />
+            <span>Filtrar</span>
+        </button>
+        <button type="button" class="btn btn--secondary" disabled="@Vm.IsLoading" @onclick="Vm.ClearFiltersAsync">
+            Limpar
+        </button>
+    </div>
+</section>
+
+@if (Vm.HasError)
+{
+    <ErrorBanner Title="@Vm.ErrorTitle"
+                 Message="@Vm.ErrorMessage"
+                 Details="@Vm.ValidationErrors"
+                 OnRetry="() => Vm.LoadAsync()" />
+}
+else if (Vm.IsLoading)
+{
+    <SkeletonLoader Variant="rows" Count="6" />
+}
+else if (Vm.Result.Items.Count == 0)
+{
+    <EmptyState Icon="recycle"
+                Title="Nenhum depósito registrado"
+                Description="Não foram encontrados depósitos de resíduos para os filtros aplicados."
+                ActionLabel="Limpar filtros"
+                OnAction="Vm.ClearFiltersAsync" />
+}
+else
+{
+    <div class="card desktop-table-card">
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Data e hora</th>
+                        <th>Ponto de coleta</th>
+                        <th>Tipo de resíduo</th>
+                        <th>Classificação ambiental</th>
+                        <th style="text-align:right;">Quantidade</th>
+                        <th>Observações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Vm.Result.Items)
+                    {
+                        <tr>
+                            <td class="tabular" style="white-space:nowrap;">@FormattingHelper.DateTimeLocal(item.DataHoraDepositoUtc)</td>
+                            <td class="cell-primary">@item.PontoColetaNome</td>
+                            <td>
+                                <div class="cell-primary">@item.TipoResiduoNome</div>
+                                <div class="cell-secondary">@item.Categoria</div>
+                            </td>
+                            <td>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    @if (item.Reciclavel)
+                                    {
+                                        <StatusBadge Label="Reciclável" Variant="ok" Icon="recycle" />
+                                    }
+                                    else
+                                    {
+                                        <StatusBadge Label="Não reciclável" Variant="neutral" />
+                                    }
+                                    @if (item.Perigoso)
+                                    {
+                                        <StatusBadge Label="Perigoso" Variant="crit" Icon="alert-triangle" />
+                                    }
+                                </div>
+                            </td>
+                            <td style="text-align:right;font-weight:700;" class="tabular">@FormattingHelper.Kg(item.QuantidadeKg)</td>
+                            <td style="max-width:260px;color:var(--text-secondary);font-size:var(--text-xs);">
+                                @(string.IsNullOrWhiteSpace(item.Observacoes) ? "—" : item.Observacoes)
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="mobile-list">
+        @foreach (var item in Vm.Result.Items)
+        {
+            <article class="mobile-item-card">
+                <div class="mobile-item-card__row">
+                    <div>
+                        <div class="cell-primary">@item.TipoResiduoNome · @FormattingHelper.Kg(item.QuantidadeKg)</div>
+                        <div class="cell-secondary">@item.PontoColetaNome</div>
+                    </div>
+                    <span style="font-size:var(--text-xs);color:var(--text-muted);" class="tabular">
+                        @FormattingHelper.DateTimeLocal(item.DataHoraDepositoUtc)
+                    </span>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <StatusBadge Label="@(item.Reciclavel ? "Reciclável" : "Não reciclável")" Variant="@(item.Reciclavel ? "ok" : "neutral")" />
+                    @if (item.Perigoso)
+                    {
+                        <StatusBadge Label="Perigoso" Variant="crit" Icon="alert-triangle" />
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(item.Observacoes))
+                {
+                    <div style="font-size:var(--text-xs);color:var(--text-secondary);">@item.Observacoes</div>
+                }
+            </article>
+        }
+    </div>
+
+    <PaginationBar Page="@Vm.Result.Page"
+                   PageSize="@Vm.Result.PageSize"
+                   TotalItems="@Vm.Result.TotalItems"
+                   TotalPages="@Vm.Result.TotalPages"
+                   HasPrevious="@Vm.Result.HasPreviousPage"
+                   HasNext="@Vm.Result.HasNextPage"
+                   OnPageChanged="p => Vm.LoadAsync(p)"
+                   OnPageSizeChanged="s => Vm.ChangePageSizeAsync(s)" />
+}
+
+@if (Vm.IsModalOpen)
+{
+    <div class="modal-backdrop" role="presentation" @onclick="Vm.CloseModal">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dep-modal-title" @onclick:stopPropagation="true">
+            <div class="modal__header">
+                <h2 id="dep-modal-title" class="modal__title">Registrar novo depósito</h2>
+                <button type="button" class="btn btn--ghost btn--icon" disabled="@Vm.IsSubmitting" aria-label="Fechar formulário" @onclick="Vm.CloseModal">
+                    <EcoIcon Name="x" Size="18" />
+                </button>
+            </div>
+
+            <EditForm Model="Vm.Form" OnValidSubmit="Vm.SubmitDepositAsync">
+                <DataAnnotationsValidator />
+                <div class="modal__body">
+                    @if (!string.IsNullOrWhiteSpace(Vm.FormErrorMessage))
+                    {
+                        <ErrorBanner Title="@Vm.FormErrorTitle"
+                                     Message="@Vm.FormErrorMessage"
+                                     Details="@Vm.FormValidationErrors" />
+                    }
+
+                    <div class="field">
+                        <label for="dep-ponto" class="field__label">
+                            <span>Ponto de coleta <span class="field__required">*</span></span>
+                        </label>
+                        <InputSelect id="dep-ponto" class="select" disabled="@Vm.IsSubmitting" @bind-Value="Vm.Form.PontoColetaId">
+                            <option value="0">Selecione o ponto de coleta...</option>
+                            @foreach (var ponto in Vm.PontosColeta)
+                            {
+                                <option value="@ponto.Id">
+                                    @ponto.Nome — @FormattingHelper.Percent(ponto.PercentualOcupacao) (@FormattingHelper.Kg(ponto.CapacidadeDisponivelKg) livres)
+                                </option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => Vm.Form.PontoColetaId" class="field__error" />
+                    </div>
+
+                    @if (Vm.PontoSelecionado is not null)
+                    {
+                        <div class="context-box">
+                            <div class="context-box__row">
+                                <strong>@Vm.PontoSelecionado.Nome</strong>
+                                <StatusBadge Label="@Vm.PontoSelecionado.SituacaoOperacional"
+                                             Variant="@(Vm.PontoSelecionado.SituacaoOperacional == "Lotado" ? "crit" : Vm.PontoSelecionado.SituacaoOperacional == "Atenção" ? "warn" : "ok")" />
+                            </div>
+                            <OccupancyBar Percentual="@Vm.PontoSelecionado.PercentualOcupacao"
+                                          ArmazenadoKg="@Vm.PontoSelecionado.QuantidadeArmazenadaKg"
+                                          CapacidadeMaximaKg="@Vm.PontoSelecionado.CapacidadeMaximaKg" />
+                            <div class="context-box__row" style="color:var(--text-secondary);">
+                                <span>Capacidade disponível atual:</span>
+                                <strong class="tabular">@FormattingHelper.Kg(Vm.PontoSelecionado.CapacidadeDisponivelKg)</strong>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="field">
+                        <label for="dep-tipo" class="field__label">
+                            <span>Tipo de resíduo <span class="field__required">*</span></span>
+                        </label>
+                        <InputSelect id="dep-tipo" class="select" disabled="@Vm.IsSubmitting" @bind-Value="Vm.Form.TipoResiduoId">
+                            <option value="0">Selecione o tipo de resíduo...</option>
+                            @foreach (var tipo in Vm.TiposResiduo)
+                            {
+                                <option value="@tipo.Id">@tipo.Nome (@tipo.Categoria)</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => Vm.Form.TipoResiduoId" class="field__error" />
+                    </div>
+
+                    @if (Vm.TipoSelecionado is not null)
+                    {
+                        <div class="context-box">
+                            <div class="context-box__row">
+                                <span>Classificação ambiental:</span>
+                                <div style="display:flex;gap:6px;">
+                                    <StatusBadge Label="@(Vm.TipoSelecionado.Reciclavel ? "Reciclável" : "Não reciclável")"
+                                                 Variant="@(Vm.TipoSelecionado.Reciclavel ? "ok" : "neutral")" />
+                                    @if (Vm.TipoSelecionado.Perigoso)
+                                    {
+                                        <StatusBadge Label="Perigoso (gera alerta)" Variant="crit" Icon="alert-triangle" />
+                                    }
+                                </div>
+                            </div>
+                            <div style="color:var(--text-secondary);">@Vm.TipoSelecionado.OrientacaoDescarte</div>
+                        </div>
+                    }
+
+                    <div class="field">
+                        <label for="dep-qtd" class="field__label">
+                            <span>Quantidade (kg) <span class="field__required">*</span></span>
+                            <span class="field__hint">Até 2 casas decimais</span>
+                        </label>
+                        <InputNumber id="dep-qtd" class="input tabular" step="0.01" min="0.01" disabled="@Vm.IsSubmitting" @bind-Value="Vm.Form.QuantidadeKg" />
+                        <ValidationMessage For="() => Vm.Form.QuantidadeKg" class="field__error" />
+                    </div>
+
+                    <div class="field">
+                        <label for="dep-obs" class="field__label">Observações</label>
+                        <InputTextArea id="dep-obs" class="textarea" maxlength="500" placeholder="Origem do lote, condições de triagem ou observações operacionais..." disabled="@Vm.IsSubmitting" @bind-Value="Vm.Form.Observacoes" />
+                        <ValidationMessage For="() => Vm.Form.Observacoes" class="field__error" />
+                    </div>
+                </div>
+
+                <div class="modal__footer">
+                    <button type="button" class="btn btn--secondary" disabled="@Vm.IsSubmitting" @onclick="Vm.CloseModal">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn btn--primary" disabled="@Vm.IsSubmitting">
+                        @if (Vm.IsSubmitting)
+                        {
+                            <span class="spinner" aria-hidden="true"></span>
+                            <span>Registrando...</span>
+                        }
+                        else
+                        {
+                            <span>Confirmar depósito</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Vm.StateChanged += HandleChanged;
+        await Vm.InitializeAsync();
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Vm.StateChanged -= HandleChanged;
+    }
+}

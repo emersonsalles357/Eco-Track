@@ -1,0 +1,43 @@
+@if (Variant == "kpis")
+{
+    <div class="kpi-grid" aria-busy="true" aria-label="Carregando indicadores">
+        @for (var i = 0; i < Count; i++)
+        {
+            <div class="skeleton skeleton-card"></div>
+        }
+    </div>
+}
+else if (Variant == "charts")
+{
+    <div class="charts-grid" aria-busy="true" aria-label="Carregando gráficos">
+        @for (var i = 0; i < Count; i++)
+        {
+            <div class="skeleton skeleton-chart"></div>
+        }
+    </div>
+}
+else if (Variant == "cards")
+{
+    <div class="points-grid" aria-busy="true" aria-label="Carregando cartões">
+        @for (var i = 0; i < Count; i++)
+        {
+            <div class="skeleton" style="height:210px;border-radius:var(--radius-lg);"></div>
+        }
+    </div>
+}
+else
+{
+    <div class="card" aria-busy="true" aria-label="Carregando lista">
+        <div class="card__body">
+            @for (var i = 0; i < Count; i++)
+            {
+                <div class="skeleton skeleton-line" style="width:@(i % 2 == 0 ? "100%" : "82%");height:18px;margin-bottom:14px;"></div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Variant { get; set; } = "rows"; // kpis | charts | cards | rows
+    [Parameter] public int Count { get; set; } = 4;
+}

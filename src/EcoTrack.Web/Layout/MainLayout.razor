@@ -1,0 +1,236 @@
+﻿@inherits LayoutComponentBase
+@inject ISessionStore SessionStore
+@inject IThemeService ThemeService
+@inject IIndicadoresApiService IndicadoresApi
+@inject NavigationManager NavigationManager
+@implements IDisposable
+
+<a class="skip-link" href="#main-content">Pular para o conteúdo principal</a>
+
+<div class="app-shell">
+    @if (_mobileMenuOpen)
+    {
+        <div class="drawer-backdrop" role="presentation" @onclick="CloseMobileMenu"></div>
+    }
+
+    <aside class="sidebar @(_sidebarCollapsed ? "sidebar--collapsed" : string.Empty) @(_mobileMenuOpen ? "sidebar--mobile-open" : string.Empty)"
+           aria-label="Navegação principal">
+        <div class="sidebar__header">
+            <a href="/dashboard" style="text-decoration:none;" @onclick="CloseMobileMenu">
+                <EcoLogo Inverse="true" Compact="@_sidebarCollapsed" />
+            </a>
+            <button type="button"
+                    class="sidebar__toggle"
+                    aria-label="@(_sidebarCollapsed ? "Expandir menu lateral" : "Recolher menu lateral")"
+                    title="@(_sidebarCollapsed ? "Expandir menu" : "Recolher menu")"
+                    @onclick="ToggleSidebarCollapse">
+                <EcoIcon Name="panel-left" Size="16" />
+            </button>
+        </div>
+
+        <nav class="sidebar__nav">
+            <div class="sidebar__section-label">Operação ESG</div>
+
+            <NavLink class="nav-item" href="dashboard" Match="NavLinkMatch.All" @onclick="CloseMobileMenu">
+                <EcoIcon Name="dashboard" Size="18" />
+                <span class="nav-item__label">Visão geral</span>
+            </NavLink>
+
+            <NavLink class="nav-item" href="pontos-coleta" @onclick="CloseMobileMenu">
+                <EcoIcon Name="map-pin" Size="18" />
+                <span class="nav-item__label">Pontos de coleta</span>
+            </NavLink>
+
+            <NavLink class="nav-item" href="residuos" @onclick="CloseMobileMenu">
+                <EcoIcon Name="recycle" Size="18" />
+                <span class="nav-item__label">Gestão de resíduos</span>
+            </NavLink>
+
+            <NavLink class="nav-item" href="coletas" @onclick="CloseMobileMenu">
+                <EcoIcon Name="truck" Size="18" />
+                <span class="nav-item__label">Gestão de coletas</span>
+            </NavLink>
+
+            <div class="sidebar__section-label">Governança</div>
+
+            <NavLink class="nav-item" href="alertas" @onclick="CloseMobileMenu">
+                <EcoIcon Name="bell" Size="18" />
+                <span class="nav-item__label">Central de alertas</span>
+                @if (_activeAlertsCount > 0)
+                {
+                    <span class="nav-item__badge" aria-label="@($"{_activeAlertsCount} alertas ativos")">@_activeAlertsCount</span>
+                }
+            </NavLink>
+
+            <NavLink class="nav-item" href="documentacao-api" @onclick="CloseMobileMenu">
+                <EcoIcon Name="book" Size="18" />
+                <span class="nav-item__label">Documentação da API</span>
+            </NavLink>
+        </nav>
+
+        @if (CurrentUser is not null)
+        {
+            <div class="sidebar__footer">
+                <div class="sidebar__user">
+                    <div class="avatar" aria-hidden="true">@FormattingHelper.UserInitials(CurrentUser.Nome)</div>
+                    <div class="sidebar__user-meta" style="min-width:0;flex:1;">
+                        <div class="sidebar__user-name" title="@CurrentUser.Nome">@CurrentUser.Nome</div>
+                        <div class="sidebar__user-role">@CurrentUser.PerfilAcesso</div>
+                    </div>
+                </div>
+            </div>
+        }
+    </aside>
+
+    <div class="app-main @(_sidebarCollapsed ? "app-main--collapsed" : string.Empty)">
+        <header class="topbar">
+            <div class="topbar__left">
+                <button type="button"
+                        class="btn btn--ghost btn--icon topbar__menu-btn"
+                        aria-label="Abrir menu de navegação"
+                        aria-expanded="@_mobileMenuOpen"
+                        @onclick="ToggleMobileMenu">
+                    <EcoIcon Name="menu" Size="20" />
+                </button>
+
+                <nav class="breadcrumbs" aria-label="Navegação estrutural">
+                    <span class="breadcrumbs__root">EcoTrack</span>
+                    <span class="breadcrumbs__root" aria-hidden="true">/</span>
+                    <span class="breadcrumbs__current">@CurrentPageTitle</span>
+                </nav>
+            </div>
+
+            <div class="topbar__actions">
+                <button type="button"
+                        class="btn btn--ghost btn--icon"
+                        aria-label="@(ThemeService.IsDark ? "Ativar tema claro" : "Ativar tema escuro")"
+                        title="@(ThemeService.IsDark ? "Tema claro" : "Tema escuro")"
+                        @onclick="ToggleThemeAsync">
+                    <EcoIcon Name="@(ThemeService.IsDark ? "sun" : "moon")" Size="18" />
+                </button>
+
+                <a href="/alertas"
+                   class="btn btn--ghost btn--icon alert-icon-btn"
+                   aria-label="Ir para a central de alertas"
+                   title="Central de alertas">
+                    <EcoIcon Name="bell" Size="18" />
+                    @if (_activeAlertsCount > 0)
+                    {
+                        <span class="alert-icon-btn__dot">@(_activeAlertsCount > 99 ? "99+" : _activeAlertsCount.ToString())</span>
+                    }
+                </a>
+
+                @if (CurrentUser is not null)
+                {
+                    <div class="topbar__user-pill" title="@($"{CurrentUser.Nome} ({CurrentUser.Email})")">
+                        <span class="avatar" style="width:26px;height:26px;font-size:0.65rem;background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent-soft-border);">
+                            @FormattingHelper.UserInitials(CurrentUser.Nome)
+                        </span>
+                        <span class="topbar__user-name">@CurrentUser.Nome</span>
+                        <span class="role-chip @(SessionStore.IsAdmin ? "role-chip--admin" : "role-chip--operador")">
+                            @CurrentUser.PerfilAcesso
+                        </span>
+                    </div>
+                }
+
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="Logout" title="Encerrar sessão">
+                    <EcoIcon Name="logout" Size="15" />
+                    <span>Sair</span>
+                </button>
+            </div>
+        </header>
+
+        <main id="main-content" class="app-content" tabindex="-1">
+            @Body
+        </main>
+    </div>
+
+    <ToastHost />
+</div>
+
+@code {
+    private bool _sidebarCollapsed;
+    private bool _mobileMenuOpen;
+    private int _activeAlertsCount;
+
+    private AuthenticatedUserModel? CurrentUser => SessionStore.CurrentSession?.Usuario;
+
+    private string CurrentPageTitle
+    {
+        get
+        {
+            var path = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?')[0].Trim('/');
+            return path.ToLowerInvariant() switch
+            {
+                "" or "dashboard" => "Visão geral",
+                "pontos-coleta" => "Pontos de coleta",
+                "residuos" => "Gestão de resíduos",
+                "coletas" => "Gestão de coletas",
+                "alertas" => "Central de alertas",
+                "documentacao-api" => "Documentação da API",
+                _ => "Plataforma ESG"
+            };
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        SessionStore.SessionChanged += HandleStateChanged;
+        ThemeService.ThemeChanged += HandleStateChanged;
+        NavigationManager.LocationChanged += HandleLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ThemeService.InitializeAsync();
+            await RefreshActiveAlertsBadgeAsync();
+        }
+    }
+
+    private async void HandleLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _mobileMenuOpen = false;
+        await RefreshActiveAlertsBadgeAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshActiveAlertsBadgeAsync()
+    {
+        if (!SessionStore.IsAuthenticated)
+        {
+            _activeAlertsCount = 0;
+            return;
+        }
+
+        var result = await IndicadoresApi.ObterAsync(new IndicadoresFiltroModel());
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _activeAlertsCount = result.Data.EstoqueAtual.TotalAlertasAtivos;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    private void ToggleSidebarCollapse() => _sidebarCollapsed = !_sidebarCollapsed;
+    private void ToggleMobileMenu() => _mobileMenuOpen = !_mobileMenuOpen;
+    private void CloseMobileMenu() => _mobileMenuOpen = false;
+
+    private Task ToggleThemeAsync() => ThemeService.ToggleAsync();
+
+    private void Logout()
+    {
+        _activeAlertsCount = 0;
+        SessionStore.ClearSession();
+        NavigationManager.NavigateTo("/login", replace: true);
+    }
+
+    public void Dispose()
+    {
+        SessionStore.SessionChanged -= HandleStateChanged;
+        ThemeService.ThemeChanged -= HandleStateChanged;
+        NavigationManager.LocationChanged -= HandleLocationChanged;
+    }
+}

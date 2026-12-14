@@ -1,0 +1,60 @@
+@if (!string.IsNullOrWhiteSpace(Message))
+{
+    <div class="banner @BannerClass" role="@(Variant == "error" ? "alert" : "status")">
+        <EcoIcon Name="@IconName" Size="18" />
+        <div class="banner__body">
+            @if (!string.IsNullOrWhiteSpace(Title))
+            {
+                <div class="banner__title">@Title</div>
+            }
+            <p class="banner__text">@Message</p>
+            @if (Details is not null && Details.Count > 0)
+            {
+                <ul class="banner__list">
+                    @foreach (var item in Details)
+                    {
+                        <li>@item</li>
+                    }
+                </ul>
+            }
+        </div>
+        @if (OnRetry.HasDelegate)
+        {
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="OnRetry">
+                <EcoIcon Name="refresh" Size="14" />
+                <span>Tentar novamente</span>
+            </button>
+        }
+        @if (OnDismiss.HasDelegate)
+        {
+            <button type="button" class="btn btn--ghost btn--sm" aria-label="Fechar aviso" @onclick="OnDismiss">
+                <EcoIcon Name="x" Size="14" />
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public IReadOnlyList<string>? Details { get; set; }
+    [Parameter] public string Variant { get; set; } = "error"; // error | warn | ok | info
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    private string BannerClass => Variant switch
+    {
+        "warn" => "banner--warn",
+        "ok" => "banner--ok",
+        "info" => "banner--info",
+        _ => "banner--error"
+    };
+
+    private string IconName => Variant switch
+    {
+        "warn" => "alert-triangle",
+        "ok" => "check-circle",
+        "info" => "info",
+        _ => "alert-octagon"
+    };
+}

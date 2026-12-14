@@ -1,0 +1,132 @@
+@page "/documentacao-api"
+@attribute [Authorize]
+@inject ApiDocsViewModel Vm
+@implements IDisposable
+
+<PageTitle>Documentação da API — EcoTrack</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Documentação da API</h1>
+        <p class="page-header__subtitle">
+            Catálogo real dos endpoints RESTful da EcoTrack API (.NET 8), políticas RBAC e acesso direto ao Swagger/OpenAPI.
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <a href="/swagger" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+            <EcoIcon Name="external-link" Size="16" />
+            <span>Abrir Swagger UI</span>
+        </a>
+        <a href="/health" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">
+            <EcoIcon Name="check-circle" Size="16" />
+            <span>Healthcheck JSON</span>
+        </a>
+    </div>
+</div>
+
+@if (Vm.HasError)
+{
+    <ErrorBanner Title="@Vm.ErrorTitle" Message="@Vm.ErrorMessage" OnRetry="Vm.LoadAsync" />
+}
+else if (Vm.ApiStatus is not null)
+{
+    <div class="kpi-grid kpi-grid--3">
+        <KpiCard Label="Aplicação"
+                 Value="@Vm.ApiStatus.Application"
+                 Meta="@($"Status: {Vm.ApiStatus.Status}")"
+                 Icon="shield" />
+        <KpiCard Label="Ambiente"
+                 Value="@Vm.ApiStatus.Environment"
+                 Meta="@($"Marco base: {Vm.ApiStatus.Milestone}")"
+                 Icon="info"
+                 Tone="info" />
+        <KpiCard Label="Horário do servidor"
+                 Value="@FormattingHelper.DateTimeLocal(Vm.ApiStatus.ServerTimeUtc)"
+                 Meta="Sincronizado via GET /api/status"
+                 Icon="check-circle" />
+    </div>
+}
+
+<section class="card" aria-label="Catálogo de endpoints da EcoTrack API">
+    <div class="card__header">
+        <div>
+            <h2 class="card__title">Endpoints RESTful disponíveis (@Vm.Endpoints.Count)</h2>
+            <p class="card__subtitle">
+                Contratos protegidos por JWT Bearer (HS256) e respostas de erro padronizadas em RFC 7807 (ProblemDetails).
+            </p>
+        </div>
+        <StatusBadge Label="OpenAPI v1" Variant="ok" />
+    </div>
+
+    <div class="table-wrap desktop-table-card" style="border-radius:0;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Método</th>
+                    <th>Rota</th>
+                    <th>Autorização</th>
+                    <th>Descrição</th>
+                    <th>Códigos HTTP</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ep in Vm.Endpoints)
+                {
+                    <tr>
+                        <td>
+                            <span class="method-pill @MethodClass(ep.Method)">@ep.Method</span>
+                        </td>
+                        <td><code class="code-inline">@ep.Path</code></td>
+                        <td>
+                            <StatusBadge Label="@ep.AccessPolicy"
+                                         Variant="@(ep.AccessPolicy.Contains("Admin", StringComparison.OrdinalIgnoreCase) && ep.AccessPolicy.Contains("Exclusivo") ? "crit" : ep.AccessPolicy.Contains("Público") ? "info" : "ok")" />
+                        </td>
+                        <td style="font-size:var(--text-xs);color:var(--text-secondary);">@ep.Summary</td>
+                        <td class="tabular" style="font-size:var(--text-xs);white-space:nowrap;">@ep.StatusCodes</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mobile-list" style="padding:var(--space-4);">
+        @foreach (var ep in Vm.Endpoints)
+        {
+            <article class="mobile-item-card">
+                <div class="mobile-item-card__row">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span class="method-pill @MethodClass(ep.Method)">@ep.Method</span>
+                        <code class="code-inline">@ep.Path</code>
+                    </div>
+                </div>
+                <div style="font-size:var(--text-xs);color:var(--text-secondary);">@ep.Summary</div>
+                <div class="mobile-item-card__grid">
+                    <div><strong>Acesso:</strong> @ep.AccessPolicy</div>
+                    <div><strong>HTTP:</strong> @ep.StatusCodes</div>
+                </div>
+            </article>
+        }
+    </div>
+</section>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Vm.StateChanged += HandleChanged;
+        await Vm.LoadAsync();
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    private static string MethodClass(string method) => method.ToUpperInvariant() switch
+    {
+        "POST" => "method-pill--post",
+        "PATCH" => "method-pill--patch",
+        _ => "method-pill--get"
+    };
+
+    public void Dispose()
+    {
+        Vm.StateChanged -= HandleChanged;
+    }
+}

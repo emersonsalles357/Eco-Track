@@ -1,0 +1,255 @@
+@page "/pontos-coleta"
+@attribute [Authorize]
+@inject PontosColetaViewModel Vm
+@implements IDisposable
+
+<PageTitle>Pontos de coleta — EcoTrack</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Pontos de coleta</h1>
+        <p class="page-header__subtitle">
+            Monitoramento de capacidade, saldo armazenado, disponibilidade e situação operacional dos ecopontos.
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <div class="segmented" role="group" aria-label="Modo de exibição">
+            <button type="button"
+                    class="segmented__btn @(!Vm.IsTableView ? "segmented__btn--active" : string.Empty)"
+                    aria-pressed="@(!Vm.IsTableView)"
+                    @onclick="() => Vm.SetViewMode(false)">
+                <EcoIcon Name="grid" Size="14" />
+                <span style="margin-left:4px;">Cards</span>
+            </button>
+            <button type="button"
+                    class="segmented__btn @(Vm.IsTableView ? "segmented__btn--active" : string.Empty)"
+                    aria-pressed="@Vm.IsTableView"
+                    @onclick="() => Vm.SetViewMode(true)">
+                <EcoIcon Name="list" Size="14" />
+                <span style="margin-left:4px;">Tabela</span>
+            </button>
+        </div>
+
+        <button type="button" class="btn btn--secondary btn--sm" disabled="@Vm.IsLoading" @onclick="() => Vm.LoadAsync()">
+            <EcoIcon Name="refresh" Size="15" />
+            <span>Atualizar</span>
+        </button>
+    </div>
+</div>
+
+<section class="filter-bar" aria-label="Filtros de pontos de coleta">
+    <div class="field">
+        <label for="pc-nome" class="field__label">Pesquisar por nome</label>
+        <div class="input-search">
+            <span class="input-search__icon"><EcoIcon Name="search" Size="16" /></span>
+            <input id="pc-nome" type="search" class="input" placeholder="Buscar por nome..." @bind="Vm.NomeFiltro" @bind:event="oninput" />
+        </div>
+    </div>
+
+    <div class="field">
+        <label for="pc-status" class="field__label">Status operacional</label>
+        <select id="pc-status" class="select" @bind="Vm.StatusFiltro">
+            <option value="">Todos os status</option>
+            <option value="Ativo">Ativo</option>
+            <option value="Lotado">Lotado</option>
+            <option value="Manutencao">Manutenção</option>
+            <option value="Inativo">Inativo</option>
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="pc-ocupacao" class="field__label">Ocupação mínima</label>
+        <select id="pc-ocupacao" class="select" @bind="Vm.OcupacaoFiltro">
+            <option value="">Qualquer ocupação</option>
+            <option value="50">A partir de 50%</option>
+            <option value="atencao">Atenção (≥ 80%)</option>
+            <option value="lotado">Lotado (100%)</option>
+        </select>
+    </div>
+
+    <div class="filter-bar__actions">
+        <button type="button" class="btn btn--primary" disabled="@Vm.IsLoading" @onclick="Vm.ApplyFiltersAsync">
+            <EcoIcon Name="filter" Size="15" />
+            <span>Filtrar</span>
+        </button>
+        <button type="button" class="btn btn--secondary" disabled="@Vm.IsLoading" @onclick="Vm.ClearFiltersAsync">
+            Limpar
+        </button>
+    </div>
+</section>
+
+@if (Vm.HasError)
+{
+    <ErrorBanner Title="@Vm.ErrorTitle"
+                 Message="@Vm.ErrorMessage"
+                 Details="@Vm.ValidationErrors"
+                 OnRetry="() => Vm.LoadAsync()" />
+}
+else if (Vm.IsLoading)
+{
+    <SkeletonLoader Variant="cards" Count="6" />
+}
+else if (Vm.Result.Items.Count == 0)
+{
+    <EmptyState Icon="map-pin"
+                Title="Nenhum ponto de coleta encontrado"
+                Description="Não existem ecopontos que correspondam aos critérios de pesquisa selecionados."
+                ActionLabel="Limpar filtros"
+                OnAction="Vm.ClearFiltersAsync" />
+}
+else
+{
+    @if (!Vm.IsTableView)
+    {
+        <div class="points-grid">
+            @foreach (var ponto in Vm.Result.Items)
+            {
+                <article class="point-card">
+                    <div class="point-card__head">
+                        <div style="min-width:0;">
+                            <h2 class="point-card__name">@ponto.Nome</h2>
+                            <p class="point-card__address">
+                                <EcoIcon Name="map-pin" Size="13" />
+                                <span>@ponto.Endereco</span>
+                            </p>
+                        </div>
+                        <StatusBadge Label="@ponto.SituacaoOperacional" Variant="@SituacaoVariant(ponto.SituacaoOperacional)" />
+                    </div>
+
+                    <OccupancyBar Percentual="@ponto.PercentualOcupacao"
+                                  ArmazenadoKg="@ponto.QuantidadeArmazenadaKg"
+                                  CapacidadeMaximaKg="@ponto.CapacidadeMaximaKg"
+                                  AriaLabel="@($"Ocupação do ponto {ponto.Nome}")" />
+
+                    <div class="point-card__metrics">
+                        <div>
+                            <div class="metric-mini__label">Capacidade máx.</div>
+                            <div class="metric-mini__value">@FormattingHelper.Kg(ponto.CapacidadeMaximaKg)</div>
+                        </div>
+                        <div>
+                            <div class="metric-mini__label">Armazenado</div>
+                            <div class="metric-mini__value">@FormattingHelper.Kg(ponto.QuantidadeArmazenadaKg)</div>
+                        </div>
+                        <div>
+                            <div class="metric-mini__label">Disponível</div>
+                            <div class="metric-mini__value">@FormattingHelper.Kg(ponto.CapacidadeDisponivelKg)</div>
+                        </div>
+                    </div>
+
+                    <div class="point-card__foot">
+                        <StatusBadge Label="@FormattingHelper.FriendlyPointStatus(ponto.Status)" Variant="@StatusVariant(ponto.Status)" />
+                        <span>Cadastrado em @FormattingHelper.DateLocal(ponto.DataCadastroUtc)</span>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="card desktop-table-card">
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Ponto de coleta</th>
+                            <th>Status</th>
+                            <th>Situação</th>
+                            <th style="min-width:210px;">Ocupação</th>
+                            <th style="text-align:right;">Capacidade máx.</th>
+                            <th style="text-align:right;">Armazenado</th>
+                            <th style="text-align:right;">Disponível</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ponto in Vm.Result.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="cell-primary">@ponto.Nome</div>
+                                    <div class="cell-secondary">@ponto.Endereco</div>
+                                </td>
+                                <td>
+                                    <StatusBadge Label="@FormattingHelper.FriendlyPointStatus(ponto.Status)" Variant="@StatusVariant(ponto.Status)" />
+                                </td>
+                                <td>
+                                    <StatusBadge Label="@ponto.SituacaoOperacional" Variant="@SituacaoVariant(ponto.SituacaoOperacional)" />
+                                </td>
+                                <td>
+                                    <OccupancyBar Percentual="@ponto.PercentualOcupacao"
+                                                  ArmazenadoKg="@ponto.QuantidadeArmazenadaKg"
+                                                  CapacidadeMaximaKg="@ponto.CapacidadeMaximaKg"
+                                                  ShowWeights="false"
+                                                  AriaLabel="@($"Ocupação do ponto {ponto.Nome}")" />
+                                </td>
+                                <td style="text-align:right;" class="tabular">@FormattingHelper.Kg(ponto.CapacidadeMaximaKg)</td>
+                                <td style="text-align:right;font-weight:600;" class="tabular">@FormattingHelper.Kg(ponto.QuantidadeArmazenadaKg)</td>
+                                <td style="text-align:right;" class="tabular">@FormattingHelper.Kg(ponto.CapacidadeDisponivelKg)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="mobile-list">
+            @foreach (var ponto in Vm.Result.Items)
+            {
+                <article class="mobile-item-card">
+                    <div class="mobile-item-card__row">
+                        <div>
+                            <div class="cell-primary">@ponto.Nome</div>
+                            <div class="cell-secondary">@ponto.Endereco</div>
+                        </div>
+                        <StatusBadge Label="@ponto.SituacaoOperacional" Variant="@SituacaoVariant(ponto.SituacaoOperacional)" />
+                    </div>
+                    <OccupancyBar Percentual="@ponto.PercentualOcupacao"
+                                  ArmazenadoKg="@ponto.QuantidadeArmazenadaKg"
+                                  CapacidadeMaximaKg="@ponto.CapacidadeMaximaKg" />
+                    <div class="mobile-item-card__grid">
+                        <div><strong>Status:</strong> @FormattingHelper.FriendlyPointStatus(ponto.Status)</div>
+                        <div><strong>Disponível:</strong> @FormattingHelper.Kg(ponto.CapacidadeDisponivelKg)</div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+
+    <PaginationBar Page="@Vm.Result.Page"
+                   PageSize="@Vm.Result.PageSize"
+                   TotalItems="@Vm.Result.TotalItems"
+                   TotalPages="@Vm.Result.TotalPages"
+                   HasPrevious="@Vm.Result.HasPreviousPage"
+                   HasNext="@Vm.Result.HasNextPage"
+                   OnPageChanged="p => Vm.LoadAsync(p)"
+                   OnPageSizeChanged="s => Vm.ChangePageSizeAsync(s)" />
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Vm.StateChanged += HandleChanged;
+        await Vm.LoadAsync(1);
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    private static string SituacaoVariant(string situacao) => situacao switch
+    {
+        "Lotado" => "crit",
+        "Atenção" => "warn",
+        _ => "ok"
+    };
+
+    private static string StatusVariant(string status) => status switch
+    {
+        "Ativo" => "ok",
+        "Lotado" => "crit",
+        "Manutencao" => "warn",
+        _ => "neutral"
+    };
+
+    public void Dispose()
+    {
+        Vm.StateChanged -= HandleChanged;
+    }
+}

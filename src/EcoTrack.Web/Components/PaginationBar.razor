@@ -1,0 +1,80 @@
+@using EcoTrack.Web.Services
+
+@if (TotalItems > 0)
+{
+    <nav class="pagination" aria-label="Paginação de resultados">
+        <div class="tabular">
+            Exibindo <strong>@FormattingHelper.Integer(StartItem)–@FormattingHelper.Integer(EndItem)</strong>
+            de <strong>@FormattingHelper.Integer(TotalItems)</strong> registro(s)
+        </div>
+
+        <div class="pagination__controls">
+            <label style="display:inline-flex;align-items:center;gap:6px;">
+                <span>Por página:</span>
+                <select class="select" style="min-height:32px;padding:4px 8px;width:auto;"
+                        aria-label="Itens por página"
+                        value="@PageSize"
+                        @onchange="HandlePageSizeChanged">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                    <option value="50">50</option>
+                </select>
+            </label>
+
+            <div class="pagination__pages">
+                <button type="button" class="page-btn" disabled="@(!HasPrevious)" aria-label="Página anterior" @onclick="() => OnPageChanged.InvokeAsync(Page - 1)">
+                    <EcoIcon Name="chevron-left" Size="14" />
+                </button>
+
+                @foreach (var p in VisiblePages)
+                {
+                    <button type="button"
+                            class="page-btn @(p == Page ? "page-btn--active" : string.Empty)"
+                            aria-current="@(p == Page ? "page" : null)"
+                            @onclick="() => OnPageChanged.InvokeAsync(p)">
+                        @p
+                    </button>
+                }
+
+                <button type="button" class="page-btn" disabled="@(!HasNext)" aria-label="Próxima página" @onclick="() => OnPageChanged.InvokeAsync(Page + 1)">
+                    <EcoIcon Name="chevron-right" Size="14" />
+                </button>
+            </div>
+        </div>
+    </nav>
+}
+
+@code {
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int PageSize { get; set; } = 10;
+    [Parameter] public int TotalItems { get; set; }
+    [Parameter] public int TotalPages { get; set; }
+    [Parameter] public bool HasPrevious { get; set; }
+    [Parameter] public bool HasNext { get; set; }
+    [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+    [Parameter] public EventCallback<int> OnPageSizeChanged { get; set; }
+
+    private int StartItem => TotalItems == 0 ? 0 : ((Page - 1) * PageSize) + 1;
+    private int EndItem => Math.Min(TotalItems, Page * PageSize);
+
+    private IEnumerable<int> VisiblePages
+    {
+        get
+        {
+            if (TotalPages <= 1) return new[] { 1 };
+            var start = Math.Max(1, Page - 2);
+            var end = Math.Min(TotalPages, start + 4);
+            start = Math.Max(1, end - 4);
+            return Enumerable.Range(start, end - start + 1);
+        }
+    }
+
+    private async Task HandlePageSizeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var newSize) && newSize > 0)
+        {
+            await OnPageSizeChanged.InvokeAsync(newSize);
+        }
+    }
+}

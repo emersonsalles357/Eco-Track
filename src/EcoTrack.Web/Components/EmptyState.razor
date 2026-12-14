@@ -1,0 +1,24 @@
+<div class="empty-state" role="status">
+    <div class="empty-state__icon">
+        <EcoIcon Name="@Icon" Size="24" />
+    </div>
+    <h3 class="empty-state__title">@Title</h3>
+    @if (!string.IsNullOrWhiteSpace(Description))
+    {
+        <p class="empty-state__desc">@Description</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(ActionLabel) && OnAction.HasDelegate)
+    {
+        <button type="button" class="btn btn--secondary btn--sm" @onclick="OnAction">
+            @ActionLabel
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public string Icon { get; set; } = "package";
+    [Parameter, EditorRequired] public string Title { get; set; } = "Nenhum registro encontrado";
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? ActionLabel { get; set; }
+    [Parameter] public EventCallback OnAction { get; set; }
+}

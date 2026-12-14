@@ -1,0 +1,51 @@
+name: ecotrack-dotnet8
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: ecotrack-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${SQLSERVER_SA_PASSWORD:?Defina SQLSERVER_SA_PASSWORD no arquivo .env}"
+    ports:
+      - "127.0.0.1:${SQLSERVER_PORT:-14333}:1433"
+    volumes:
+      - ecotrack_sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ecotrack-api:m3.1
+    container_name: ecotrack-api
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
+      ASPNETCORE_URLS: "http://+:8080"
+      SeedData__Enabled: "${SEED_DATA_ENABLED:-true}"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=${SQLSERVER_DB:-EcoTrackDB};User Id=sa;Password=${SQLSERVER_SA_PASSWORD};TrustServerCertificate=True;Encrypt=True;"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?Defina JWT_SIGNING_KEY no arquivo .env}"
+      Jwt__Issuer: "${JWT_ISSUER:-EcoTrack.API}"
+      Jwt__Audience: "${JWT_AUDIENCE:-EcoTrack.Client}"
+      Jwt__ExpirationMinutes: "${JWT_EXPIRATION_MINUTES:-30}"
+      Jwt__ClockSkewSeconds: "${JWT_CLOCK_SKEW_SECONDS:-30}"
+      RateLimiting__Login__PermitLimit: "${RATE_LIMIT_LOGIN_PERMIT_LIMIT:-5}"
+      RateLimiting__Login__WindowSeconds: "${RATE_LIMIT_LOGIN_WINDOW_SECONDS:-60}"
+      SeedData__DemoUsers__AdminPassword: "${DEMO_ADMIN_PASSWORD:-}"
+      SeedData__DemoUsers__OperadorPassword: "${DEMO_OPERADOR_PASSWORD:-}"
+    ports:
+      - "127.0.0.1:${API_PORT:-5080}:8080"
+
+volumes:
+  ecotrack_sqlserver_data:
+    name: ecotrack_sqlserver_data

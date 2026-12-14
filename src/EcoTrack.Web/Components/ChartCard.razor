@@ -1,0 +1,76 @@
+@using EcoTrack.Web.Interfaces
+@inject IChartJsInteropService ChartService
+@implements IAsyncDisposable
+
+<section class="card" aria-label="@Title">
+    <div class="card__header">
+        <div>
+            <h3 class="card__title">@Title</h3>
+            @if (!string.IsNullOrWhiteSpace(Subtitle))
+            {
+                <p class="card__subtitle">@Subtitle</p>
+            }
+        </div>
+        @if (!string.IsNullOrWhiteSpace(UnitLabel))
+        {
+            <span class="chart-unit-badge">@UnitLabel</span>
+        }
+    </div>
+    <div class="card__body">
+        @if (Config is null)
+        {
+            <div style="min-height:220px;display:grid;place-items:center;text-align:center;color:var(--text-muted);font-size:var(--text-sm);">
+                <div>
+                    <EcoIcon Name="info" Size="22" />
+                    <p style="margin:8px 0 0 0;">@EmptyMessage</p>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="chart-canvas-wrap">
+                <canvas id="@CanvasId" role="img" aria-label="@AccessibleSummary"></canvas>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(AccessibleSummary))
+            {
+                <p class="sr-only">@AccessibleSummary</p>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string CanvasId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? UnitLabel { get; set; }
+    [Parameter] public string? TooltipUnit { get; set; }
+    [Parameter] public string AccessibleSummary { get; set; } = string.Empty;
+    [Parameter] public string EmptyMessage { get; set; } = "Sem dados suficientes para exibir o gráfico no filtro atual.";
+    [Parameter] public object? Config { get; set; }
+    [Parameter] public int Revision { get; set; }
+
+    private int _renderedRevision = -1;
+    private bool _hadConfig;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var hasConfig = Config is not null;
+        if (hasConfig && (_renderedRevision != Revision || !_hadConfig))
+        {
+            _renderedRevision = Revision;
+            _hadConfig = true;
+            await ChartService.RenderChartAsync(CanvasId, Config!, TooltipUnit);
+        }
+        else if (!hasConfig && _hadConfig)
+        {
+            _hadConfig = false;
+            await ChartService.DestroyChartAsync(CanvasId);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await ChartService.DestroyChartAsync(CanvasId);
+    }
+}

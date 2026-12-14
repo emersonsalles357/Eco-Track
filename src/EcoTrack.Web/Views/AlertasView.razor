@@ -1,0 +1,244 @@
+@page "/alertas"
+@attribute [Authorize]
+@inject AlertasViewModel Vm
+@implements IDisposable
+
+<PageTitle>Central de alertas — EcoTrack</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header__title">Central de alertas</h1>
+        <p class="page-header__subtitle">
+            Ocorrências ambientais ordenadas por severidade e data de criação. Resolução manual restrita ao perfil Administrador.
+        </p>
+    </div>
+    <div class="page-header__actions">
+        <div class="segmented" role="tablist" aria-label="Filtrar alertas por situação">
+            <button type="button" role="tab" aria-selected="@(Vm.StatusTab == "Aberto")"
+                    class="segmented__btn @(Vm.StatusTab == "Aberto" ? "segmented__btn--active" : string.Empty)"
+                    @onclick='() => Vm.SetStatusTabAsync("Aberto")'>
+                Abertos
+            </button>
+            <button type="button" role="tab" aria-selected="@(Vm.StatusTab == "EmAnalise")"
+                    class="segmented__btn @(Vm.StatusTab == "EmAnalise" ? "segmented__btn--active" : string.Empty)"
+                    @onclick='() => Vm.SetStatusTabAsync("EmAnalise")'>
+                Em análise
+            </button>
+            <button type="button" role="tab" aria-selected="@(Vm.StatusTab == "Resolvido")"
+                    class="segmented__btn @(Vm.StatusTab == "Resolvido" ? "segmented__btn--active" : string.Empty)"
+                    @onclick='() => Vm.SetStatusTabAsync("Resolvido")'>
+                Resolvidos
+            </button>
+            <button type="button" role="tab" aria-selected="@(Vm.StatusTab == "")"
+                    class="segmented__btn @(Vm.StatusTab == "" ? "segmented__btn--active" : string.Empty)"
+                    @onclick='() => Vm.SetStatusTabAsync("")'>
+                Todos
+            </button>
+        </div>
+
+        <button type="button" class="btn btn--secondary btn--sm" disabled="@Vm.IsLoading" @onclick="() => Vm.LoadAsync()">
+            <EcoIcon Name="refresh" Size="15" />
+            <span>Atualizar</span>
+        </button>
+    </div>
+</div>
+
+@if (!Vm.IsAdmin)
+{
+    <ErrorBanner Variant="info"
+                 Title="Modo de consulta operacional"
+                 Message="Você está autenticado com perfil Operador. A visualização de alertas está liberada; a resolução manual é exclusiva do perfil Administrador (RBAC)." />
+}
+
+<section class="filter-bar" aria-label="Filtros da central de alertas">
+    <div class="field">
+        <label for="al-ponto" class="field__label">Ponto de coleta</label>
+        <select id="al-ponto" class="select" @bind="Vm.FiltroPontoColetaId">
+            <option value="">Todos os pontos</option>
+            @foreach (var p in Vm.PontosColeta)
+            {
+                <option value="@p.Id">@p.Nome</option>
+            }
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="al-sev" class="field__label">Severidade</label>
+        <select id="al-sev" class="select" @bind="Vm.FiltroSeveridade">
+            <option value="">Todas as severidades</option>
+            <option value="Critica">Crítica</option>
+            <option value="Alta">Alta</option>
+            <option value="Media">Média</option>
+            <option value="Baixa">Baixa</option>
+        </select>
+    </div>
+
+    <div class="field">
+        <label for="al-tipo" class="field__label">Tipo de ocorrência</label>
+        <select id="al-tipo" class="select" @bind="Vm.FiltroTipoAlerta">
+            <option value="">Todos os tipos</option>
+            <option value="CapacidadeCritica">Capacidade Crítica</option>
+            <option value="CapacidadeAlta">Capacidade Alta</option>
+            <option value="ResiduoPerigoso">Resíduo Perigoso</option>
+        </select>
+    </div>
+
+    <div class="filter-bar__actions">
+        <button type="button" class="btn btn--primary" disabled="@Vm.IsLoading" @onclick="Vm.ApplyFiltersAsync">
+            <EcoIcon Name="filter" Size="15" />
+            <span>Filtrar</span>
+        </button>
+        <button type="button" class="btn btn--secondary" disabled="@Vm.IsLoading" @onclick="Vm.ClearFiltersAsync">
+            Limpar
+        </button>
+    </div>
+</section>
+
+@if (Vm.HasError)
+{
+    <ErrorBanner Title="@Vm.ErrorTitle"
+                 Message="@Vm.ErrorMessage"
+                 Details="@Vm.ValidationErrors"
+                 OnRetry="() => Vm.LoadAsync()" />
+}
+else if (Vm.IsLoading)
+{
+    <SkeletonLoader Variant="rows" Count="5" />
+}
+else if (Vm.Result.Items.Count == 0)
+{
+    <EmptyState Icon="bell"
+                Title="Nenhum alerta encontrado"
+                Description="Não existem alertas ambientais para a combinação de filtros e status selecionada."
+                ActionLabel="Ver todos os alertas"
+                OnAction="Vm.ClearFiltersAsync" />
+}
+else
+{
+    <div class="alerts-list">
+        @foreach (var alerta in Vm.Result.Items)
+        {
+            var isResolved = string.Equals(alerta.Status, "Resolvido", StringComparison.OrdinalIgnoreCase);
+
+            <article class="alert-card @SeverityCardClass(alerta.NivelSeveridade)">
+                <div class="alert-card__main">
+                    <div class="alert-card__badges">
+                        <StatusBadge Label="@($"Severidade {FormattingHelper.FriendlySeverity(alerta.NivelSeveridade)}")"
+                                     Variant="@SeverityVariant(alerta.NivelSeveridade)" />
+                        <StatusBadge Label="@FormattingHelper.FriendlyAlertStatus(alerta.Status)"
+                                     Variant="@StatusVariant(alerta.Status)" />
+                        <StatusBadge Label="@FormattingHelper.FriendlyAlertType(alerta.TipoAlerta)" Variant="neutral" />
+                    </div>
+
+                    <p class="alert-card__msg">@alerta.Mensagem</p>
+
+                    <div class="alert-card__meta">
+                        <span><strong>Ponto:</strong> @alerta.PontoColetaNome</span>
+                        <span class="tabular"><strong>Criado em:</strong> @FormattingHelper.DateTimeLocal(alerta.DataCriacaoUtc)</span>
+                        @if (alerta.DataResolucaoUtc.HasValue)
+                        {
+                            <span class="tabular"><strong>Resolvido em:</strong> @FormattingHelper.DateTimeLocal(alerta.DataResolucaoUtc.Value)</span>
+                        }
+                        <span class="tabular"><strong>ID:</strong> #@alerta.Id</span>
+                    </div>
+                </div>
+
+                <div class="alert-card__actions">
+                    @if (Vm.IsAdmin && !isResolved)
+                    {
+                        <button type="button" class="btn btn--primary btn--sm" @onclick="() => Vm.RequestResolve(alerta)">
+                            <EcoIcon Name="check-circle" Size="14" />
+                            <span>Resolver alerta</span>
+                        </button>
+                    }
+                    else if (isResolved)
+                    {
+                        <span style="font-size:var(--text-xs);color:var(--status-ok-text);font-weight:600;">
+                            Encerrado
+                        </span>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+
+    <PaginationBar Page="@Vm.Result.Page"
+                   PageSize="@Vm.Result.PageSize"
+                   TotalItems="@Vm.Result.TotalItems"
+                   TotalPages="@Vm.Result.TotalPages"
+                   HasPrevious="@Vm.Result.HasPreviousPage"
+                   HasNext="@Vm.Result.HasNextPage"
+                   OnPageChanged="p => Vm.LoadAsync(p)"
+                   OnPageSizeChanged="s => Vm.ChangePageSizeAsync(s)" />
+}
+
+<ConfirmModal IsOpen="@(Vm.AlertaParaResolver is not null)"
+              Title="Confirmar resolução de alerta ambiental"
+              ConfirmLabel="Confirmar resolução"
+              CancelLabel="Voltar"
+              IsBusy="@Vm.IsSubmitting"
+              OnConfirm="Vm.ConfirmResolveAsync"
+              OnCancel="Vm.CancelResolve">
+    @if (Vm.AlertaParaResolver is not null)
+    {
+        @if (!string.IsNullOrWhiteSpace(Vm.ResolveErrorMessage))
+        {
+            <ErrorBanner Title="@Vm.ResolveErrorTitle" Message="@Vm.ResolveErrorMessage" />
+        }
+
+        <p style="margin:0;font-size:var(--text-sm);color:var(--text-secondary);">
+            Deseja solicitar à API a resolução manual do alerta <strong>#@Vm.AlertaParaResolver.Id</strong> em
+            <strong>@Vm.AlertaParaResolver.PontoColetaNome</strong>?
+        </p>
+
+        <div class="context-box">
+            <div class="context-box__row">
+                <strong>@FormattingHelper.FriendlyAlertType(Vm.AlertaParaResolver.TipoAlerta)</strong>
+                <StatusBadge Label="@FormattingHelper.FriendlySeverity(Vm.AlertaParaResolver.NivelSeveridade)"
+                             Variant="@SeverityVariant(Vm.AlertaParaResolver.NivelSeveridade)" />
+            </div>
+            <div style="color:var(--text-primary);">@Vm.AlertaParaResolver.Mensagem</div>
+            <div style="color:var(--text-muted);margin-top:4px;">
+                A API valida automaticamente se a condição ambiental já foi normalizada (ocupação &lt; 80% para alertas de capacidade ou saldo zerado para resíduos perigosos).
+            </div>
+        </div>
+    }
+</ConfirmModal>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Vm.StateChanged += HandleChanged;
+        await Vm.InitializeAsync();
+    }
+
+    private void HandleChanged() => InvokeAsync(StateHasChanged);
+
+    private static string SeverityCardClass(string sev) => sev switch
+    {
+        "Critica" => "alert-card--crit",
+        "Alta" => "alert-card--alta",
+        "Media" => "alert-card--media",
+        _ => "alert-card--baixa"
+    };
+
+    private static string SeverityVariant(string sev) => sev switch
+    {
+        "Critica" => "crit",
+        "Alta" => "warn",
+        "Media" => "info",
+        _ => "ok"
+    };
+
+    private static string StatusVariant(string status) => status switch
+    {
+        "Resolvido" => "ok",
+        "EmAnalise" => "info",
+        _ => "warn"
+    };
+
+    public void Dispose()
+    {
+        Vm.StateChanged -= HandleChanged;
+    }
+}
