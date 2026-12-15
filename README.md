@@ -13,6 +13,8 @@
 
 Projeto acadêmico do curso de **Análise e Desenvolvimento de Sistemas da FIAP** sobre sustentabilidade, gestão ambiental e indicadores ESG.
 
+[Veja as capturas da aplicação](#demonstração-visual) · [Execute localmente](#como-executar-localmente)
+
 ## Sobre o projeto
 
 Quando depósitos e retiradas são registrados de forma dispersa, fica difícil saber quanto resíduo há em cada ecoponto, identificar risco de lotação e acompanhar a destinação dos materiais. O EcoTrack reúne essas informações em um fluxo operacional com histórico de movimentações, alertas ambientais e indicadores consolidados. A equipe pode acompanhar a capacidade disponível, localizar ocorrências prioritárias e distinguir o estoque atual da movimentação em um período.
